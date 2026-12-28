@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#0f766e">
-    <meta name="description" content="Calculadora simples de separação de custos mensais.">
+    <meta name="description" content="Veja quanto sobra no mês e para onde vai o seu dinheiro.">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/icon-192.png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -13,99 +13,175 @@
   </head>
   <body>
     <main class="app-shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">Orçamento mensal</p>
-          <h1>Calcular Custos</h1>
-        </div>
-        <button class="ghost-button" id="installButton" type="button" hidden>Instalar</button>
-      </header>
-
       <section id="loginView" hidden>
-        <form class="login-panel" id="loginForm">
+        <h1>Calcular Custos</h1>
+        <form class="card login-form" id="loginForm">
           <h2>Entrar no seu perfil</h2>
           <p id="codeHelp">Digite sua senha uma vez. Este celular fica conectado.</p>
-          <label for="codeInput">Senha</label>
-          <input id="codeInput" type="password" autocomplete="current-password" required aria-describedby="codeHelp loginError">
-          <p class="login-error" id="loginError" role="alert"></p>
+          <label class="field">
+            <span>Senha</span>
+            <input id="codeInput" type="password" autocomplete="current-password" required aria-describedby="codeHelp loginError">
+          </label>
+          <p class="error" id="loginError" role="alert"></p>
           <button class="primary-button" type="submit">Entrar</button>
         </form>
       </section>
 
       <div id="budgetView" hidden>
-        <div class="profile-bar">
+        <header class="topbar">
           <div>
-            <h2 id="profileName"></h2>
-            <p class="sync-status" id="syncStatus" role="status"></p>
+            <h1 id="monthTitle"></h1>
+            <p class="muted"><span id="profileName"></span> · <span id="syncStatus" role="status"></span></p>
           </div>
-          <button class="ghost-button" id="logoutButton" type="button">Sair</button>
-        </div>
+          <button class="text-button" id="installButton" type="button" hidden>Instalar</button>
+          <button class="text-button" id="logoutButton" type="button">Sair</button>
+        </header>
 
-        <section class="salary-panel" aria-labelledby="salaryTitle">
-          <label id="salaryTitle" for="salaryInput">Salário recebido</label>
-          <div class="salary-input">
-            <span>R$</span>
-            <input id="salaryInput" inputmode="decimal" autocomplete="off" aria-describedby="budgetStatus">
-          </div>
-        </section>
-
-        <section class="summary-band" aria-label="Resumo">
-          <div>
-            <span>Separar</span>
-            <strong id="totalAllocated">R$ 0,00</strong>
-          </div>
-          <div>
-            <span>Restante</span>
-            <strong id="remainingMoney">R$ 0,00</strong>
-          </div>
-          <div>
-            <span>Comprometido</span>
-            <strong id="committedPercent">0%</strong>
-          </div>
-        </section>
-
-        <div class="progress-track" aria-hidden="true">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
-        <p class="budget-status" id="budgetStatus"></p>
-
-        <section class="items-panel" aria-labelledby="itemsTitle">
-          <div class="section-head">
+        <section class="card hero" id="hero" aria-labelledby="heroLabel">
+          <p class="hero-label" id="heroLabel"></p>
+          <p class="hero-value" id="heroValue"></p>
+          <p class="status" id="heroStatus"></p>
+          <dl class="stats">
             <div>
-              <p class="eyebrow">Contas e metas</p>
-              <h2 id="itemsTitle">Separações do mês</h2>
+              <dt>Salário</dt>
+              <dd><button class="link-button" id="salaryButton" type="button"></button></dd>
             </div>
-            <button class="primary-button" id="addItemButton" type="button">
-              <span aria-hidden="true">+</span>
-              Adicionar
-            </button>
+            <div>
+              <dt>Já saiu</dt>
+              <dd id="spentTotal"></dd>
+            </div>
+            <div>
+              <dt>Falta sair</dt>
+              <dd id="pendingTotal"></dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="card" id="startCard" hidden>
+          <h2 id="startTitle"></h2>
+          <p class="muted" id="startText"></p>
+          <div class="chips" id="startChips"></div>
+        </section>
+
+        <section class="card" id="dailyCard" aria-labelledby="dailyTitle">
+          <h2 id="dailyTitle">Quanto ainda posso gastar</h2>
+          <ul class="rows" id="dailyList"></ul>
+        </section>
+
+        <section class="card" id="chartCard" aria-labelledby="chartTitle">
+          <h2 id="chartTitle">Para onde vai o salário</h2>
+          <div class="donut-layout">
+            <div class="donut">
+              <svg id="donut" viewBox="0 0 120 120" aria-hidden="true"></svg>
+              <p class="donut-center"><strong id="donutValue"></strong><span id="donutLabel"></span></p>
+            </div>
+            <ul class="legend" id="legend"></ul>
           </div>
-
-          <ul class="item-list" id="itemList"></ul>
         </section>
 
-        <section class="items-panel reminders-panel" id="remindersPanel" aria-labelledby="remindersTitle" hidden>
+        <section class="card" id="billsCard" aria-labelledby="billsTitle">
+          <h2 id="billsTitle">Contas e metas</h2>
+          <p class="muted" id="billsProgress"></p>
+          <div id="billsList"></div>
+        </section>
+
+        <section class="card" id="remindersCard" aria-labelledby="remindersTitle">
           <h2 id="remindersTitle">Próximas datas</h2>
-          <ul class="reminder-list" id="reminderList"></ul>
+          <ul class="rows" id="reminderList"></ul>
+          <button class="text-button" id="moreReminders" type="button"></button>
         </section>
+
+        <details class="card" id="pausedCard">
+          <summary id="pausedTitle"></summary>
+          <ul class="rows" id="pausedList"></ul>
+        </details>
+
+        <button class="secondary-button" id="addItemButton" type="button">Adicionar categoria ou conta</button>
+
+        <div class="action-bar" id="actionBar">
+          <button class="primary-button" id="expenseButton" type="button">Registrar gasto</button>
+        </div>
+      </div>
+      <div class="toast" id="toast" role="status" hidden>
+        <span id="toastText"></span>
+        <button type="button" id="undoButton">Desfazer</button>
       </div>
     </main>
 
-    <template id="itemTemplate">
-      <li class="cost-item">
-        <label class="switch">
-          <input class="item-active" type="checkbox">
-          <span aria-hidden="true"></span>
+    <dialog id="expenseDialog" aria-labelledby="expenseTitle">
+      <form method="dialog">
+        <h2 id="expenseTitle">Registrar gasto</h2>
+        <label class="field">
+          <span>Quanto foi?</span>
+          <input class="big-input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" required>
         </label>
-        <input class="item-name" type="text" autocomplete="off" aria-label="Nome">
-        <label class="item-money">
-          <span>R$</span>
-          <input class="item-amount" inputmode="decimal" autocomplete="off" aria-label="Valor">
+        <fieldset>
+          <legend>Em quê?</legend>
+          <div class="chips" id="expenseChips"></div>
+        </fieldset>
+        <p class="error" role="alert"></p>
+        <button class="primary-button" value="save">Registrar</button>
+        <button class="text-button" value="cancel" formnovalidate>Cancelar</button>
+      </form>
+    </dialog>
+
+    <dialog id="salaryDialog" aria-labelledby="salaryTitle">
+      <form method="dialog">
+        <h2 id="salaryTitle">Salário do mês</h2>
+        <label class="field">
+          <span>Valor líquido, o que cai na conta</span>
+          <input class="big-input" name="salary" inputmode="decimal" autocomplete="off" placeholder="0,00">
         </label>
-        <button class="remove-button" type="button">Remover</button>
-        <p class="item-details" hidden></p>
-      </li>
-    </template>
+        <p class="error" role="alert"></p>
+        <button class="primary-button" value="save">Salvar</button>
+        <button class="text-button" value="cancel" formnovalidate>Cancelar</button>
+      </form>
+    </dialog>
+
+    <dialog id="itemDialog" aria-labelledby="itemTitle">
+      <form method="dialog">
+        <h2 id="itemTitle"></h2>
+        <label class="field">
+          <span>Nome</span>
+          <input name="name" autocomplete="off" maxlength="80" required>
+        </label>
+        <div class="field-pair">
+          <label class="field">
+            <span>Planejado no mês</span>
+            <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+          <label class="field">
+            <span>Já saiu</span>
+            <input name="spent" inputmode="decimal" autocomplete="off" placeholder="0,00">
+          </label>
+        </div>
+        <label class="field">
+          <span>Tipo</span>
+          <select name="type">
+            <option value="variavel">Dia a dia: gasto aos poucos</option>
+            <option value="fixa">Conta fixa: todo mês</option>
+            <option value="temporaria">Temporária: tem data para acabar</option>
+            <option value="meta">Guardar: reserva e metas</option>
+          </select>
+        </label>
+        <label class="field" id="untilField">
+          <span>Último mês (opcional)</span>
+          <input name="until" type="month">
+        </label>
+        <label class="field">
+          <span>Observação (opcional)</span>
+          <input name="note" autocomplete="off" maxlength="160">
+        </label>
+        <label class="check-field">
+          <input name="active" type="checkbox">
+          <span>Contar neste mês</span>
+        </label>
+        <p class="error" role="alert"></p>
+        <button class="primary-button" value="save">Salvar</button>
+        <button class="text-button" value="cancel" formnovalidate>Cancelar</button>
+        <button class="text-button danger" id="removeButton" value="remove" formnovalidate>Excluir</button>
+      </form>
+    </dialog>
 
     <script type="module" src="/app.js"></script>
   </body>

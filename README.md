@@ -6,9 +6,11 @@ O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja a
 
 ## Funcionalidades
 
-- Cálculo automático do total separado, saldo restante e percentual comprometido.
-- Edição de salário, nome dos gastos e valores.
-- Ativação ou desativação de gastos do mês.
+- Quanto está livre no mês, com aviso quando o orçamento aperta ou estoura.
+- Registro rápido de gastos, com barra do que ainda resta em cada categoria.
+- Gráfico de pizza mostrando para onde vai o salário.
+- Contas e metas para marcar como pagas ou guardadas.
+- Virada de mês automática: zera o que foi usado e pausa o que tinha data para acabar.
 - Perfis separados, abertos por uma senha individual.
 - Sincronização automática ao abrir o app e a cada 30 segundos com ele aberto.
 - Edição sem internet, enviada quando a conexão volta.

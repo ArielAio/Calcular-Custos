@@ -7,7 +7,9 @@ import {
   mergeBudgets,
   normalizeBudget,
   parseMoney,
+  startMonth,
   upcomingReminders,
+  wholePercents,
 } from "../budget.js";
 
 const item = (id, amount, extra = {}) => ({ id, name: id, amount, active: true, ...extra });
@@ -28,13 +30,44 @@ test("o valor mostrado no campo é lido de volta igual", () => {
   for (const value of [5, 123.45, 1200, 1850.5, 1234567]) assert.equal(parseMoney(formatInput(value)), value);
 });
 
-test("calculateBudget soma só os ativos", () => {
-  assert.deepEqual(calculateBudget(950, [item("a", 300), item("b", 60), item("c", 500, { active: false })]), {
-    total: 360,
-    remaining: 590,
-    percent: 38,
-    inactive: 1,
+test("calculateBudget soma os ativos e desconta o que passou do planejado", () => {
+  const { items } = budget(
+    1000,
+    item("a", 300, { type: "fixa", spent: 300 }),
+    item("b", 100, { spent: 150 }),
+    item("c", 500, { active: false }),
+  );
+  assert.deepEqual(calculateBudget(1000, items), {
+    total: 450,
+    spent: 450,
+    pending: 0,
+    remaining: 550,
+    percent: 45,
+    groups: [
+      { type: "variavel", total: 150 },
+      { type: "fixa", total: 300 },
+    ],
   });
+});
+
+test("a virada do mês zera o usado e pausa o que venceu", () => {
+  const january = normalizeBudget({
+    salary: 1,
+    month: "2027-01",
+    items: [item("a", 10, { spent: 5 }), item("b", 10, { until: "2027-01" }), item("c", 10, { until: "2027-02" })],
+  });
+  assert.equal(startMonth(january, "2026-12"), january);
+  const february = startMonth(january, "2027-02");
+  assert.equal(february.month, "2027-02");
+  assert.deepEqual(february.items.map(({ spent, active }) => [spent, active]), [[0, true], [0, false], [0, true]]);
+});
+
+test("merge soma gastos registrados nos dois lados", () => {
+  const at = (month, spent) => normalizeBudget({ salary: 1, month, items: [item("a", 100, { spent })] });
+  const spent = (...versions) => mergeBudgets(...versions).items[0].spent;
+  assert.equal(spent(at("2027-01", 20), at("2027-01", 30), at("2027-01", 25)), 35);
+  assert.equal(spent(at("2027-01", 20), at("2027-01", 30), at("2027-01", 30)), 30);
+  assert.equal(spent(at("2027-01", 20), at("2027-02", 0), at("2027-02", 30)), 30);
 });
 
 test("gastos apagados não voltam e valores não são trocados", () => {
@@ -73,4 +106,10 @@ test("lembretes mostram a próxima data", () => {
     ["Fim do mês", 18],
     ["Pagamento", 23],
   ]);
+});
+
+test("porcentagens somam 100", () => {
+  assert.deepEqual(wholePercents([1, 1, 1]), [34, 33, 33]);
+  assert.deepEqual(wholePercents([500, 810, 440, 350, 85]).reduce((a, b) => a + b), 100);
+  assert.deepEqual(wholePercents([0]), [0]);
 });

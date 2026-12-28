@@ -1,4 +1,4 @@
-const CACHE_NAME = "calcular-custos-v4";
+const CACHE_NAME = "calcular-custos-v5";
 const ASSETS = [
   "/",
   "/index.html",

@@ -1,7 +1,31 @@
-export const ITEM_TYPES = { fixa: "Fixa", variavel: "Variável", temporaria: "Temporária", meta: "Meta" };
+export const ITEM_TYPES = {
+  variavel: "Dia a dia",
+  fixa: "Contas fixas",
+  temporaria: "Temporárias",
+  meta: "Guardar",
+};
 
 export function emptyBudget() {
-  return { salary: 0, items: [], reminders: [] };
+  return { salary: 0, month: "", items: [], reminders: [] };
+}
+
+export function monthKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+// Na virada do mês, zera o que já foi usado e pausa o que tinha prazo para acabar.
+export function startMonth(budget, month) {
+  if (!budget.month) return { ...budget, month };
+  if (budget.month >= month) return budget;
+  return {
+    ...budget,
+    month,
+    items: budget.items.map((item) => ({
+      ...item,
+      spent: 0,
+      active: item.active && !(item.until && item.until < month),
+    })),
+  };
 }
 
 export function parseMoney(value) {
@@ -34,18 +58,37 @@ export function formatInput(value) {
   }).format(value);
 }
 
+// Quem passa do planejado consome o que estava livre, por isso vale o maior dos dois valores.
 export function calculateBudget(salary, items) {
-  const activeItems = items.filter((item) => item.active);
-  const total = activeItems.reduce((sum, item) => sum + parseMoney(item.amount), 0);
-  const remaining = parseMoney(salary) - total;
-  const percent = parseMoney(salary) ? Math.round((total / parseMoney(salary)) * 100) : 0;
+  const cents = (value) => Math.round(value * 100) / 100;
+  const active = items.filter((item) => item.active);
+  const sum = (list, value) => cents(list.reduce((total, item) => total + value(item), 0));
+  const cost = (item) => Math.max(item.amount, item.spent ?? 0);
+  const total = sum(active, cost);
+  const spent = sum(active, (item) => item.spent ?? 0);
 
   return {
-    total: Math.round(total * 100) / 100,
-    remaining: Math.round(remaining * 100) / 100,
-    percent,
-    inactive: items.length - activeItems.length,
+    total,
+    spent,
+    pending: cents(total - spent),
+    remaining: cents(salary - total),
+    percent: salary ? Math.round((total / salary) * 100) : 0,
+    groups: Object.keys(ITEM_TYPES)
+      .map((type) => ({ type, total: sum(active.filter((item) => item.type === type), cost) }))
+      .filter((group) => group.total > 0),
   };
+}
+
+// Porcentagens inteiras que sempre somam 100: a sobra vai para quem perdeu mais no arredondamento.
+export function wholePercents(values) {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (!total) return values.map(() => 0);
+  const exact = values.map((value) => (value / total) * 100);
+  const result = exact.map(Math.floor);
+  const byLoss = exact.map((value, index) => [value - result[index], index]).sort((a, b) => b[0] - a[0]);
+  const missing = 100 - result.reduce((sum, value) => sum + value, 0);
+  for (const [, index] of byLoss.slice(0, missing)) result[index] += 1;
+  return result;
 }
 
 // Formato único usado no app, na API e no script; a ordem fixa dos campos permite comparar por JSON.
@@ -55,6 +98,7 @@ export function normalizeBudget(input) {
 
   return {
     salary: parseMoney(input?.salary),
+    month: isMonth(input?.month) ? input.month : "",
     items: list(input?.items)
       .filter((item) => item.id)
       .slice(0, 100)
@@ -62,8 +106,10 @@ export function normalizeBudget(input) {
         id: text(item.id, 64),
         name: text(item.name, 80),
         amount: parseMoney(item.amount),
+        spent: parseMoney(item.spent),
         active: item.active !== false,
-        type: Object.hasOwn(ITEM_TYPES, item.type) ? item.type : "",
+        type: Object.hasOwn(ITEM_TYPES, item.type) ? item.type : "variavel",
+        until: isMonth(item.until) ? item.until : "",
         note: text(item.note, 160),
       })),
     reminders: list(input?.reminders)
@@ -77,12 +123,18 @@ export function normalizeBudget(input) {
   };
 }
 
+function isMonth(value) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? "");
+}
+
 export function sameBudget(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
 // Junta edições feitas no celular e fora dele desde a última versão em comum (base).
-export function mergeBudgets(base, local, remote) {
+export function mergeBudgets(...versions) {
+  const month = versions.map((budget) => budget.month).sort().at(-1);
+  const [base, local, remote] = month ? versions.map((budget) => startMonth(budget, month)) : versions;
   const pick = (b, l, r) => (sameBudget(l, b) ? r : l);
   const byId = (budget) => new Map(budget.items.map((item) => [item.id, item]));
   const [baseItems, localItems, remoteItems] = [base, local, remote].map(byId);
@@ -94,7 +146,10 @@ export function mergeBudgets(base, local, remote) {
     const r = remoteItems.get(id);
 
     if (l && r) {
-      items.push(Object.fromEntries(Object.keys(r).map((key) => [key, pick(b?.[key], l[key], r[key])])));
+      const merged = Object.fromEntries(Object.keys(r).map((key) => [key, pick(b?.[key], l[key], r[key])]));
+      // Gastos registrados nos dois lados se somam, em vez de um apagar o outro.
+      if (b && l.spent !== r.spent) merged.spent = Math.max(0, r.spent + l.spent - b.spent);
+      items.push(merged);
     } else if (r && !b) {
       items.push(r);
     } else if (l && (!b || !sameBudget(l, b))) {
@@ -104,6 +159,7 @@ export function mergeBudgets(base, local, remote) {
 
   return normalizeBudget({
     salary: pick(base.salary, local.salary, remote.salary),
+    month,
     items,
     reminders: pick(base.reminders, local.reminders, remote.reminders),
   });
@@ -132,15 +188,4 @@ function nextMonthlyDate(day, start) {
     return new Date(start.getFullYear(), start.getMonth() + offset, Math.min(day, lastDay));
   };
   return inMonth(0) >= start ? inMonth(0) : inMonth(1);
-}
-
-export function newItem() {
-  return {
-    id: crypto.randomUUID(),
-    name: "Novo gasto",
-    amount: 0,
-    active: true,
-    type: "",
-    note: "",
-  };
 }
