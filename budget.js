@@ -1,20 +1,21 @@
-export const DEFAULT_BUDGET = {
-  salary: 950,
-  items: [
-    { id: "transporte-faculdade", name: "Transporte faculdade", amount: 300, active: true },
-    { id: "cartao", name: "Cartão", amount: 60, active: true },
-    { id: "gasolina-moto", name: "Gasolina da moto", amount: 200, active: true },
-    { id: "reserva", name: "Reserva", amount: 150, active: true },
-  ],
-};
+export const ITEM_TYPES = { fixa: "Fixa", variavel: "Variável", temporaria: "Temporária", meta: "Meta" };
+
+export function emptyBudget() {
+  return { salary: 0, items: [], reminders: [] };
+}
 
 export function parseMoney(value) {
+  if (typeof value === "number") return toPositiveCents(value);
+
   const raw = String(value ?? "").trim().replace(/[^\d,.-]/g, "");
   if (!raw) return 0;
 
-  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
-  const number = Number(normalized);
+  // No Brasil o ponto separa milhar: "1.200" é mil e duzentos, mas "12.50" ainda é doze e cinquenta.
+  const dotsAreThousands = raw.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(raw);
+  return toPositiveCents(Number(dotsAreThousands ? raw.replace(/\./g, "").replace(",", ".") : raw));
+}
 
+function toPositiveCents(number) {
   return Number.isFinite(number) && number > 0 ? Math.round(number * 100) / 100 : 0;
 }
 
@@ -23,6 +24,14 @@ export function formatMoney(value) {
     style: "currency",
     currency: "BRL",
   }).format(value || 0);
+}
+
+export function formatInput(value) {
+  if (!value) return "";
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 export function calculateBudget(salary, items) {
@@ -39,18 +48,90 @@ export function calculateBudget(salary, items) {
   };
 }
 
-export function normalizeBudget(saved) {
-  if (!saved?.items?.length) return structuredClone(DEFAULT_BUDGET);
-
-  const savedById = new Map(saved.items.map((item) => [item.id, item]));
-  const defaultIds = new Set(DEFAULT_BUDGET.items.map((item) => item.id));
-  const migratedItems = DEFAULT_BUDGET.items.map((defaultItem) => migrateItem(savedById.get(defaultItem.id) || defaultItem));
-  const customItems = saved.items.filter((item) => !defaultIds.has(item.id));
+// Formato único usado no app, na API e no script; a ordem fixa dos campos permite comparar por JSON.
+export function normalizeBudget(input) {
+  const text = (value, max) => String(value ?? "").slice(0, max);
+  const list = (value) => (Array.isArray(value) ? value.filter((entry) => entry && typeof entry === "object") : []);
 
   return {
-    salary: saved.salary ?? DEFAULT_BUDGET.salary,
-    items: [...migratedItems, ...customItems],
+    salary: parseMoney(input?.salary),
+    items: list(input?.items)
+      .filter((item) => item.id)
+      .slice(0, 100)
+      .map((item) => ({
+        id: text(item.id, 64),
+        name: text(item.name, 80),
+        amount: parseMoney(item.amount),
+        active: item.active !== false,
+        type: Object.hasOwn(ITEM_TYPES, item.type) ? item.type : "",
+        note: text(item.note, 160),
+      })),
+    reminders: list(input?.reminders)
+      .slice(0, 50)
+      .map((reminder) => ({
+        label: text(reminder.label, 80),
+        day: Number.isInteger(reminder.day) && reminder.day >= 1 && reminder.day <= 31 ? reminder.day : 0,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(reminder.date) ? reminder.date : "",
+      }))
+      .filter((reminder) => reminder.label && (reminder.day || reminder.date)),
   };
+}
+
+export function sameBudget(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// Junta edições feitas no celular e fora dele desde a última versão em comum (base).
+export function mergeBudgets(base, local, remote) {
+  const pick = (b, l, r) => (sameBudget(l, b) ? r : l);
+  const byId = (budget) => new Map(budget.items.map((item) => [item.id, item]));
+  const [baseItems, localItems, remoteItems] = [base, local, remote].map(byId);
+  const items = [];
+
+  for (const id of new Set([...remoteItems.keys(), ...localItems.keys()])) {
+    const b = baseItems.get(id);
+    const l = localItems.get(id);
+    const r = remoteItems.get(id);
+
+    if (l && r) {
+      items.push(Object.fromEntries(Object.keys(r).map((key) => [key, pick(b?.[key], l[key], r[key])])));
+    } else if (r && !b) {
+      items.push(r);
+    } else if (l && (!b || !sameBudget(l, b))) {
+      items.push(l);
+    }
+  }
+
+  return normalizeBudget({
+    salary: pick(base.salary, local.salary, remote.salary),
+    items,
+    reminders: pick(base.reminders, local.reminders, remote.reminders),
+  });
+}
+
+export function upcomingReminders(reminders, today = new Date()) {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+  return reminders
+    .map((reminder) => {
+      const date = reminder.date ? parseLocalDate(reminder.date) : nextMonthlyDate(reminder.day, start);
+      return { label: reminder.label, date, daysLeft: Math.round((date - start) / 86_400_000) };
+    })
+    .filter((reminder) => reminder.daysLeft >= 0)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
+function parseLocalDate(iso) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function nextMonthlyDate(day, start) {
+  const inMonth = (offset) => {
+    const lastDay = new Date(start.getFullYear(), start.getMonth() + offset + 1, 0).getDate();
+    return new Date(start.getFullYear(), start.getMonth() + offset, Math.min(day, lastDay));
+  };
+  return inMonth(0) >= start ? inMonth(0) : inMonth(1);
 }
 
 export function newItem() {
@@ -59,14 +140,7 @@ export function newItem() {
     name: "Novo gasto",
     amount: 0,
     active: true,
+    type: "",
+    note: "",
   };
-}
-
-function migrateItem(item) {
-  const migrated = { ...item };
-
-  if (migrated.id === "cartao" && migrated.name === "Cartao") migrated.name = "Cartão";
-  if (migrated.id === "reserva" && parseMoney(migrated.amount) === 100) migrated.amount = 150;
-
-  return migrated;
 }

@@ -1,0 +1,6 @@
+scripts
+test
+README.md
+*.perfil.json
+.claude
+.env*

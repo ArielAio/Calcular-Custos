@@ -2,14 +2,17 @@
 
 Calcular Custos é um PWA simples para organizar o salário do mês.
 
-O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja automaticamente quanto precisa separar para cada gasto importante, como transporte, cartão, gasolina da moto e reserva. Cada item pode ser editado, ativado ou desativado conforme a necessidade do mês.
+O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja automaticamente quanto precisa separar para cada gasto importante, como transporte, cartão, gasolina da moto e reserva. Cada item pode ser editado, ativado ou desativado conforme a necessidade do mês. Cada pessoa tem um perfil próprio, sincronizado entre os aparelhos.
 
 ## Funcionalidades
 
 - Cálculo automático do total separado, saldo restante e percentual comprometido.
 - Edição de salário, nome dos gastos e valores.
 - Ativação ou desativação de gastos do mês.
-- Dados salvos no próprio navegador com `localStorage`.
+- Perfis separados, abertos por uma senha individual.
+- Sincronização automática ao abrir o app e a cada 30 segundos com ele aberto.
+- Edição sem internet, enviada quando a conexão volta.
+- Próximas datas, como pagamentos e fechamento de faturas.
 - Manifest e service worker para uso como PWA.
 
 ## Tecnologias
@@ -18,14 +21,16 @@ O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja a
 - CSS
 - JavaScript
 - Service Worker
+- Vercel Functions e Vercel Blob (privado)
 
 ## Como executar
 
-Não é necessário instalar dependências. Basta servir os arquivos estáticos:
-
 ```sh
-python3 -m http.server 4173
+npm install
+npm run dev
 ```
+
+O servidor local guarda os dados só em memória. Entre com `ARIEL-TESTE` ou `ELISA-TESTE`.
 
 Depois acesse:
 
@@ -36,15 +41,18 @@ http://localhost:4173/
 ## Como testar
 
 ```sh
-node test/budget.test.mjs
+npm test
 ```
 
 ## Estrutura
 
 ```text
 .
+├── api/budget.js      # rota que lê e grava o perfil
+├── lib/               # regras da API e armazenamento
+├── scripts/           # servidor local e atualização de perfis
 ├── app.js
-├── budget.js
+├── budget.js          # cálculos, formato dos dados e junção de edições
 ├── index.html
 ├── manifest.webmanifest
 ├── styles.css
@@ -53,11 +61,18 @@ node test/budget.test.mjs
 └── test/
 ```
 
+## Atualizar um perfil pelo computador
+
+```sh
+node scripts/perfil.mjs ler ariel ariel.perfil.json
+node scripts/perfil.mjs salvar ariel ariel.perfil.json
+```
+
+As senhas ficam em `~/.config/calcular-custos/codigos.json`. Arquivos `*.perfil.json` são ignorados pelo Git. Nunca coloque dados pessoais ou senhas no repositório.
+
 ## Deploy
 
-O projeto é estático e pode ser hospedado na Vercel, GitHub Pages ou qualquer serviço que sirva HTML, CSS e JavaScript.
-
-Na Vercel, basta importar o repositório e publicar sem comando de build.
+Na Vercel, sem comando de build. O projeto precisa de um Vercel Blob privado conectado (`BLOB_READ_WRITE_TOKEN`) e das variáveis `PROFILE_ARIEL_CODE_HASH` e `PROFILE_ELISA_CODE_HASH`, geradas com `hashCode` de `lib/handler.js`.
 
 ## Licença
 

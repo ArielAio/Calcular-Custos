@@ -18,51 +18,77 @@
           <p class="eyebrow">Orçamento mensal</p>
           <h1>Calcular Custos</h1>
         </div>
-        <button class="ghost-button" id="installButton" hidden>Instalar</button>
+        <button class="ghost-button" id="installButton" type="button" hidden>Instalar</button>
       </header>
 
-      <section class="salary-panel" aria-labelledby="salaryTitle">
-        <label id="salaryTitle" for="salaryInput">Salário recebido</label>
-        <div class="salary-input">
-          <span>R$</span>
-          <input id="salaryInput" inputmode="decimal" autocomplete="off" aria-describedby="budgetStatus">
-        </div>
+      <section id="loginView" hidden>
+        <form class="login-panel" id="loginForm">
+          <h2>Entrar no seu perfil</h2>
+          <p id="codeHelp">Digite sua senha uma vez. Este celular fica conectado.</p>
+          <label for="codeInput">Senha</label>
+          <input id="codeInput" type="password" autocomplete="current-password" required aria-describedby="codeHelp loginError">
+          <p class="login-error" id="loginError" role="alert"></p>
+          <button class="primary-button" type="submit">Entrar</button>
+        </form>
       </section>
 
-      <section class="summary-band" aria-label="Resumo">
-        <div>
-          <span>Separar</span>
-          <strong id="totalAllocated">R$ 0,00</strong>
-        </div>
-        <div>
-          <span>Restante</span>
-          <strong id="remainingMoney">R$ 0,00</strong>
-        </div>
-        <div>
-          <span>Comprometido</span>
-          <strong id="committedPercent">0%</strong>
-        </div>
-      </section>
-
-      <div class="progress-track" aria-hidden="true">
-        <div class="progress-fill" id="progressFill"></div>
-      </div>
-      <p class="budget-status" id="budgetStatus"></p>
-
-      <section class="items-panel" aria-labelledby="itemsTitle">
-        <div class="section-head">
+      <div id="budgetView" hidden>
+        <div class="profile-bar">
           <div>
-            <p class="eyebrow">Contas e metas</p>
-            <h2 id="itemsTitle">Separações do mês</h2>
+            <h2 id="profileName"></h2>
+            <p class="sync-status" id="syncStatus" role="status"></p>
           </div>
-          <button class="primary-button" id="addItemButton" type="button">
-            <span aria-hidden="true">+</span>
-            Adicionar
-          </button>
+          <button class="ghost-button" id="logoutButton" type="button">Sair</button>
         </div>
 
-        <ul class="item-list" id="itemList"></ul>
-      </section>
+        <section class="salary-panel" aria-labelledby="salaryTitle">
+          <label id="salaryTitle" for="salaryInput">Salário recebido</label>
+          <div class="salary-input">
+            <span>R$</span>
+            <input id="salaryInput" inputmode="decimal" autocomplete="off" aria-describedby="budgetStatus">
+          </div>
+        </section>
+
+        <section class="summary-band" aria-label="Resumo">
+          <div>
+            <span>Separar</span>
+            <strong id="totalAllocated">R$ 0,00</strong>
+          </div>
+          <div>
+            <span>Restante</span>
+            <strong id="remainingMoney">R$ 0,00</strong>
+          </div>
+          <div>
+            <span>Comprometido</span>
+            <strong id="committedPercent">0%</strong>
+          </div>
+        </section>
+
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="budget-status" id="budgetStatus"></p>
+
+        <section class="items-panel" aria-labelledby="itemsTitle">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Contas e metas</p>
+              <h2 id="itemsTitle">Separações do mês</h2>
+            </div>
+            <button class="primary-button" id="addItemButton" type="button">
+              <span aria-hidden="true">+</span>
+              Adicionar
+            </button>
+          </div>
+
+          <ul class="item-list" id="itemList"></ul>
+        </section>
+
+        <section class="items-panel reminders-panel" id="remindersPanel" aria-labelledby="remindersTitle" hidden>
+          <h2 id="remindersTitle">Próximas datas</h2>
+          <ul class="reminder-list" id="reminderList"></ul>
+        </section>
+      </div>
     </main>
 
     <template id="itemTemplate">
@@ -76,7 +102,8 @@
           <span>R$</span>
           <input class="item-amount" inputmode="decimal" autocomplete="off" aria-label="Valor">
         </label>
-        <button class="remove-button" type="button" aria-label="Remover">Remover</button>
+        <button class="remove-button" type="button">Remover</button>
+        <p class="item-details" hidden></p>
       </li>
     </template>
 
