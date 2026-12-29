@@ -7,6 +7,7 @@ O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja a
 ## Funcionalidades
 
 - Quanto está livre no mês, com aviso quando o orçamento aperta ou estoura.
+- Dois modos, definidos por perfil em `lib/handler.js`: `separar` (lista para dividir o salário uma vez por mês) e `acompanhar` (gastos ao longo do mês).
 - Registro rápido de gastos, com barra do que ainda resta em cada categoria.
 - Gráfico de pizza mostrando para onde vai o salário.
 - Contas e metas para marcar como pagas ou guardadas.

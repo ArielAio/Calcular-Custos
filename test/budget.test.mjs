@@ -7,6 +7,7 @@ import {
   mergeBudgets,
   normalizeBudget,
   parseMoney,
+  separationProgress,
   startMonth,
   upcomingReminders,
   wholePercents,
@@ -48,6 +49,14 @@ test("calculateBudget soma os ativos e desconta o que passou do planejado", () =
       { type: "fixa", total: 300 },
     ],
   });
+});
+
+test("separação só termina quando todo item com valor foi separado", () => {
+  const items = (...list) => budget(1000, ...list).items;
+  const pending = items(item("a", 100, { spent: 100 }), item("b", 50, { spent: 20 }), item("c", 0), item("d", 9, { active: false }));
+  assert.deepEqual(separationProgress(pending), { done: 1, count: 2, complete: false });
+  assert.equal(separationProgress(items(item("a", 100, { spent: 100 }), item("c", 0))).complete, true);
+  assert.equal(separationProgress([]).complete, false);
 });
 
 test("a virada do mês zera o usado e pausa o que venceu", () => {
@@ -106,6 +115,19 @@ test("lembretes mostram a próxima data", () => {
     ["Fim do mês", 18],
     ["Pagamento", 23],
   ]);
+});
+
+test("quinto dia útil pula domingos e feriados", () => {
+  const payday = (...today) => {
+    const [{ date }] = upcomingReminders([{ label: "Salário", businessDay: 5 }], new Date(...today));
+    return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+  };
+  assert.equal(payday(2026, 11, 29), "7/1/2027");
+  assert.equal(payday(2027, 0, 7), "7/1/2027");
+  assert.equal(payday(2027, 0, 8), "5/2/2027");
+  assert.equal(payday(2027, 3, 1), "6/4/2027");
+  assert.equal(payday(2027, 4, 1), "7/5/2027");
+  assert.equal(payday(2026, 3, 1), "7/4/2026"); // Sexta-feira Santa em 3/4
 });
 
 test("porcentagens somam 100", () => {

@@ -79,6 +79,13 @@ export function calculateBudget(salary, items) {
   };
 }
 
+// No modo de separar, "spent" é o quanto já foi para o cofrinho. Item sem valor não entra na contagem.
+export function separationProgress(items) {
+  const list = items.filter((item) => item.active && item.amount > 0);
+  const done = list.filter((item) => item.spent >= item.amount).length;
+  return { done, count: list.length, complete: list.length > 0 && done === list.length };
+}
+
 // Porcentagens inteiras que sempre somam 100: a sobra vai para quem perdeu mais no arredondamento.
 export function wholePercents(values) {
   const total = values.reduce((sum, value) => sum + value, 0);
@@ -118,8 +125,12 @@ export function normalizeBudget(input) {
         label: text(reminder.label, 80),
         day: Number.isInteger(reminder.day) && reminder.day >= 1 && reminder.day <= 31 ? reminder.day : 0,
         date: /^\d{4}-\d{2}-\d{2}$/.test(reminder.date) ? reminder.date : "",
+        businessDay:
+          Number.isInteger(reminder.businessDay) && reminder.businessDay >= 1 && reminder.businessDay <= 20
+            ? reminder.businessDay
+            : 0,
       }))
-      .filter((reminder) => reminder.label && (reminder.day || reminder.date)),
+      .filter((reminder) => reminder.label && (reminder.day || reminder.date || reminder.businessDay)),
   };
 }
 
@@ -170,7 +181,11 @@ export function upcomingReminders(reminders, today = new Date()) {
 
   return reminders
     .map((reminder) => {
-      const date = reminder.date ? parseLocalDate(reminder.date) : nextMonthlyDate(reminder.day, start);
+      const date = reminder.date
+        ? parseLocalDate(reminder.date)
+        : nextInMonths(start, (year, month) =>
+            reminder.businessDay ? businessDate(year, month, reminder.businessDay) : monthlyDate(year, month, reminder.day),
+          );
       return { label: reminder.label, date, daysLeft: Math.round((date - start) / 86_400_000) };
     })
     .filter((reminder) => reminder.daysLeft >= 0)
@@ -182,10 +197,38 @@ function parseLocalDate(iso) {
   return new Date(year, month - 1, day);
 }
 
-function nextMonthlyDate(day, start) {
-  const inMonth = (offset) => {
-    const lastDay = new Date(start.getFullYear(), start.getMonth() + offset + 1, 0).getDate();
-    return new Date(start.getFullYear(), start.getMonth() + offset, Math.min(day, lastDay));
-  };
-  return inMonth(0) >= start ? inMonth(0) : inMonth(1);
+function nextInMonths(start, dateIn) {
+  const current = dateIn(start.getFullYear(), start.getMonth());
+  return current >= start ? current : dateIn(start.getFullYear(), start.getMonth() + 1);
+}
+
+function monthlyDate(year, month, day) {
+  return new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));
+}
+
+// Para pagamento de salário, sábado conta como dia útil; domingo e feriado nacional, não.
+function businessDate(year, month, count) {
+  const date = new Date(year, month, 1);
+  for (let left = count; ; date.setDate(date.getDate() + 1)) {
+    if (date.getDay() !== 0 && !isHoliday(date)) left -= 1;
+    if (left === 0) return date;
+  }
+}
+
+const HOLIDAYS = ["1/1", "21/4", "1/5", "7/9", "12/10", "2/11", "15/11", "20/11", "25/12"];
+
+function isHoliday(date) {
+  if (HOLIDAYS.includes(`${date.getDate()}/${date.getMonth() + 1}`)) return true;
+  const goodFriday = easter(date.getFullYear());
+  goodFriday.setDate(goodFriday.getDate() - 2);
+  return date.getTime() === goodFriday.getTime();
+}
+
+// Domingo de Páscoa pelo algoritmo gregoriano, válido de 1900 a 2099.
+function easter(year) {
+  const moon = (19 * (year % 19) + 24) % 30;
+  const sunday = (2 * (year % 4) + 4 * (year % 7) + 6 * moon + 5) % 7;
+  let offset = moon + sunday;
+  if (offset === 35 || (offset === 34 && moon === 28 && year % 19 > 10)) offset -= 7;
+  return new Date(year, 2, 22 + offset);
 }

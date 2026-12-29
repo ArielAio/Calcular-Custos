@@ -47,11 +47,11 @@
               <dd><button class="link-button" id="salaryButton" type="button"></button></dd>
             </div>
             <div>
-              <dt>Já saiu</dt>
+              <dt id="spentLabel"></dt>
               <dd id="spentTotal"></dd>
             </div>
             <div>
-              <dt>Falta sair</dt>
+              <dt id="pendingLabel"></dt>
               <dd id="pendingTotal"></dd>
             </div>
           </dl>
@@ -100,6 +100,7 @@
 
         <div class="action-bar" id="actionBar">
           <button class="primary-button" id="expenseButton" type="button">Registrar gasto</button>
+          <button class="primary-button" id="separateAllButton" type="button" hidden>Já separei tudo</button>
         </div>
       </div>
       <div class="toast" id="toast" role="status" hidden>
@@ -147,10 +148,10 @@
         </label>
         <div class="field-pair">
           <label class="field">
-            <span>Planejado no mês</span>
+            <span id="amountLabel"></span>
             <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00">
           </label>
-          <label class="field">
+          <label class="field" id="spentField">
             <span>Já saiu</span>
             <input name="spent" inputmode="decimal" autocomplete="off" placeholder="0,00">
           </label>

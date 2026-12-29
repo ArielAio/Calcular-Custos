@@ -9,6 +9,7 @@ import {
   normalizeBudget,
   parseMoney,
   sameBudget,
+  separationProgress,
   startMonth,
   upcomingReminders,
   wholePercents,
@@ -49,7 +50,7 @@ let syncing = false;
 let syncAgain = false;
 let selectedGroup = null;
 let showAllReminders = false;
-// { code, name, budget, base, version }: base é a última versão igual à do servidor.
+// { code, name, mode, budget, base, version }: base é a última versão igual à do servidor.
 let session = loadSession();
 
 function loadSession() {
@@ -66,6 +67,7 @@ function saveSession() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 }
 
+const isSeparating = () => session.mode === "separar";
 const hasUnsaved = () => !sameBudget(session.budget, session.base);
 
 async function request(code, body) {
@@ -119,9 +121,9 @@ function receive(data, sent) {
   const remote = normalizeBudget(data.budget);
   const accepted = sent && sameBudget(remote, sent);
   const merged = accepted ? session.budget : mergeBudgets(session.base, session.budget, remote);
-  const changed = !sameBudget(merged, session.budget);
+  const changed = !sameBudget(merged, session.budget) || data.mode !== session.mode;
 
-  Object.assign(session, { name: data.name, budget: merged, base: remote, version: data.version });
+  Object.assign(session, { name: data.name, mode: data.mode, budget: merged, base: remote, version: data.version });
   saveSession();
   if (changed) render();
 }
@@ -173,21 +175,64 @@ function render() {
   const result = calculateBudget(salary, items);
   const active = items.filter((item) => item.active);
 
-  renderHero(salary, result);
+  const separating = isSeparating();
+  const progress = separationProgress(items);
+
+  budgetView.dataset.mode = separating ? "separar" : "acompanhar";
+  $(separating ? "#chartCard" : "#remindersCard").before($("#billsCard"));
+  if (separating) renderSeparationHero(salary, result, progress);
+  else renderHero(salary, result);
   renderStart(salary, items);
-  renderDaily(active.filter((item) => item.type === "variavel"));
+  renderDaily(separating ? [] : active.filter((item) => item.type === "variavel"));
   renderChart(salary, result);
-  renderBills(active.filter((item) => item.type !== "variavel"));
+  renderBills(separating ? active : active.filter((item) => item.type !== "variavel"));
   renderReminders();
   renderPaused(items.filter((item) => !item.active));
-  $("#actionBar").hidden = !active.length;
+  $("#actionBar").hidden = separating ? !progress.count || progress.complete : !active.length;
+  $("#expenseButton").hidden = separating;
+  $("#separateAllButton").hidden = !separating;
 }
 
-function renderHero(salary, result) {
+function renderTitle() {
   const month = monthName(session.budget.month || monthKey());
   $("#monthTitle").textContent = month[0].toUpperCase() + month.slice(1);
   $("#profileName").textContent = session.name;
+}
 
+function renderStats(salary, [spentLabel, spent], [lastLabel, last]) {
+  $("#salaryButton").textContent = salary ? formatMoney(salary) : "Informar";
+  $("#salaryButton").setAttribute("aria-label", salary ? `Alterar salário, ${formatMoney(salary)}` : "Informar salário");
+  $("#spentLabel").textContent = spentLabel;
+  $("#spentTotal").textContent = formatMoney(spent);
+  $("#pendingLabel").textContent = lastLabel;
+  $("#pendingTotal").textContent = formatMoney(last);
+}
+
+function renderSeparationHero(salary, result, { done, count, complete }) {
+  renderTitle();
+  const over = salary > 0 && result.remaining < 0;
+  const [year, month] = (session.budget.month || monthKey()).split("-").map(Number);
+  const next = monthName(monthKey(new Date(year, month, 1)));
+
+  $("#hero").dataset.state = !salary || !count ? "empty" : over ? "over" : "good";
+  $("#heroLabel").textContent = "Total para separar";
+  $("#heroValue").textContent = formatMoney(result.total);
+  $("#heroStatus").textContent = !salary
+    ? "Informe o salário para começar"
+    : over
+      ? `✕ Passa ${formatMoney(-result.remaining)} do salário`
+      : complete
+        ? `✓ Tudo separado. Até ${next}!`
+        : done || result.spent
+          ? `${done} de ${count} separados · falta ${formatMoney(result.pending)}`
+          : count === 1
+            ? "1 item para separar"
+            : `${count} itens para separar`;
+  renderStats(salary, ["Já separei", result.spent], over ? ["Falta", -result.remaining] : ["Sobra livre", salary ? result.remaining : 0]);
+}
+
+function renderHero(salary, result) {
+  renderTitle();
   const over = result.remaining < 0;
   const tight = !over && result.percent >= 90;
   $("#hero").dataset.state = !salary ? "empty" : over ? "over" : tight ? "tight" : "good";
@@ -200,10 +245,7 @@ function renderHero(salary, result) {
       : tight
         ? `! Mês apertado: ${result.percent}% já tem destino`
         : `✓ Mês tranquilo: ${result.percent}% já tem destino`;
-  $("#salaryButton").textContent = salary ? formatMoney(salary) : "Informar";
-  $("#salaryButton").setAttribute("aria-label", salary ? `Alterar salário, ${formatMoney(salary)}` : "Informar salário");
-  $("#spentTotal").textContent = formatMoney(result.spent);
-  $("#pendingTotal").textContent = formatMoney(result.pending);
+  renderStats(salary, ["Já saiu", result.spent], ["Falta sair", result.pending]);
 }
 
 function renderStart(salary, items) {
@@ -328,22 +370,28 @@ const isDone = (item) => item.amount > 0 && item.spent >= item.amount;
 
 function renderBills(items) {
   $("#billsCard").hidden = !items.length;
+  const separating = isSeparating();
   const done = items.filter(isDone).length;
+  $("#billsTitle").textContent = separating ? "O que separar" : "Contas e metas";
+  $("#billsProgress").hidden = separating;
   $("#billsProgress").textContent =
     done === items.length ? "Tudo resolvido neste mês." : `${done} de ${items.length} resolvidas. Toque no círculo ao pagar ou guardar.`;
 
   $("#billsList").replaceChildren(
-    ...["fixa", "temporaria", "meta"].flatMap((type) => {
+    ...["fixa", "temporaria", "variavel", "meta"].flatMap((type) => {
       const group = items.filter((item) => item.type === type);
       if (!group.length) return [];
-      return [el("h3", { textContent: ITEM_TYPES[type] }), el("ul", { className: "rows" }, ...group.map(renderBill))];
+      const total = calculateBudget(0, group).total;
+      const title = el("h3", {}, el("span", { textContent: ITEM_TYPES[type] }));
+      if (separating) title.append(el("span", { textContent: formatMoney(total) }));
+      return [title, el("ul", { className: "rows" }, ...group.map(renderBill))];
     }),
   );
 }
 
 function renderBill(item) {
   const done = isDone(item);
-  const verb = item.type === "meta" ? "guardado" : "pago";
+  const verb = isSeparating() ? "separado" : item.type === "meta" ? "guardado" : "pago";
   const check = el("button", {
     type: "button",
     className: "check",
@@ -358,7 +406,12 @@ function renderBill(item) {
   check.setAttribute("aria-label", `Marcar ${item.name} como ${verb}`);
   check.setAttribute("aria-pressed", String(done));
 
-  const partial = !done && item.spent ? `${formatMoney(item.spent)} já saiu` : "";
+  const partial =
+    done || !item.spent
+      ? ""
+      : isSeparating()
+        ? `falta separar ${formatMoney(item.amount - item.spent)}`
+        : `${formatMoney(item.spent)} já saiu`;
   const until = item.until ? `até ${monthName(item.until)}` : "";
   return el(
     "li",
@@ -371,6 +424,15 @@ function renderBill(item) {
       el("strong", { textContent: formatMoney(Math.max(item.amount, item.spent)) }),
     ),
   );
+}
+
+function separateAll() {
+  const before = new Map(session.budget.items.map((item) => [item.id, item.spent]));
+  const setSpent = (value) =>
+    changeBudget({ items: session.budget.items.map((item) => (item.active ? { ...item, spent: value(item) } : item)) });
+  setSpent((item) => Math.max(item.spent, item.amount));
+  window.scrollTo({ top: 0 });
+  showToast("Tudo separado", () => setSpent((item) => before.get(item.id) ?? item.spent));
 }
 
 function renderPaused(items) {
@@ -500,6 +562,8 @@ function openItem(item, defaults = {}) {
     note: fields.note.value.trim(),
     active: fields.active.checked,
   });
+  $("#spentField").hidden = isSeparating();
+  $("#amountLabel").textContent = isSeparating() ? "Quanto separar" : "Planejado no mês";
   const showUntil = () => {
     $("#untilField").hidden = fields.type.value !== "temporaria";
   };
@@ -517,6 +581,8 @@ function openItem(item, defaults = {}) {
     onSave: () => {
       const values = read();
       if (!values.name) return "Dê um nome.";
+      // Se o valor diminuiu, o que já foi separado acompanha.
+      if (isSeparating()) values.spent = Math.min(values.spent, values.amount);
       if (!item) {
         changeBudget({ items: [...session.budget.items, { id: crypto.randomUUID(), ...values }] });
         return;
@@ -535,6 +601,7 @@ function openItem(item, defaults = {}) {
 
 $("#salaryButton").addEventListener("click", openSalary);
 $("#expenseButton").addEventListener("click", openExpense);
+$("#separateAllButton").addEventListener("click", separateAll);
 $("#addItemButton").addEventListener("click", () => openItem(null));
 $("#moreReminders").addEventListener("click", () => {
   showAllReminders = !showAllReminders;
@@ -555,7 +622,7 @@ loginForm.addEventListener("submit", async (event) => {
       return;
     }
     const budget = normalizeBudget(data.budget ?? emptyBudget());
-    session = { code, name: data.name, budget, base: structuredClone(budget), version: data.version };
+    session = { code, name: data.name, mode: data.mode, budget, base: structuredClone(budget), version: data.version };
     saveSession();
     codeInput.value = "";
     setSyncStatus("Sincronizado");
