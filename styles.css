@@ -489,6 +489,10 @@ circle[data-type] {
   font-weight: 700;
 }
 
+.text-button:disabled {
+  opacity: 0.5;
+}
+
 .text-button.danger {
   color: var(--danger-text);
 }

@@ -13,7 +13,7 @@ O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja a
 - Contas e metas para marcar como pagas ou guardadas.
 - Virada de mês automática: zera o que foi usado e pausa o que tinha data para acabar e religa o que tinha data para voltar.
 - Perfis separados, abertos por uma senha individual.
-- Sincronização automática ao abrir o app e a cada 30 segundos com ele aberto.
+- Sincronização automática ao abrir o app e a cada 30 segundos com ele aberto, ou na hora pelo botão "Atualizar".
 - Edição sem internet, enviada quando a conexão volta.
 - Próximas datas, como pagamentos e fechamento de faturas.
 - Manifest e service worker para uso como PWA.

@@ -667,6 +667,17 @@ async function refresh() {
   if (session) openCurrentMonth();
 }
 
+// Envia e busca os dados e, com conexão, recarrega a página para pegar também a versão mais nova do app.
+$("#refreshButton").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  setSyncStatus("Atualizando…");
+  while (syncing) await new Promise((resolve) => setTimeout(resolve, 100));
+  await sync();
+  if (syncStatus.classList.contains("problem")) button.disabled = false;
+  else location.reload();
+});
+
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("online", refresh);
 setInterval(() => {
