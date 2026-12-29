@@ -13,18 +13,22 @@ export function monthKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-// Na virada do mês, zera o que já foi usado e pausa o que tinha prazo para acabar.
+// Na virada do mês, zera o que já foi usado, pausa o que tinha prazo para acabar e religa o que tinha data para voltar.
 export function startMonth(budget, month) {
   if (!budget.month) return { ...budget, month };
   if (budget.month >= month) return budget;
   return {
     ...budget,
     month,
-    items: budget.items.map((item) => ({
-      ...item,
-      spent: 0,
-      active: item.active && !(item.until && item.until < month),
-    })),
+    items: budget.items.map((item) => {
+      const returns = !item.active && item.from && item.from <= month;
+      return {
+        ...item,
+        spent: 0,
+        active: (item.active || returns) && !(item.until && item.until < month),
+        from: returns ? "" : item.from,
+      };
+    }),
   };
 }
 
@@ -117,6 +121,7 @@ export function normalizeBudget(input) {
         active: item.active !== false,
         type: Object.hasOwn(ITEM_TYPES, item.type) ? item.type : "variavel",
         until: isMonth(item.until) ? item.until : "",
+        from: item.active === false && isMonth(item.from) ? item.from : "",
         note: text(item.note, 160),
       })),
     reminders: list(input?.reminders)

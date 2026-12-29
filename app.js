@@ -446,7 +446,7 @@ function renderPaused(items) {
         el(
           "button",
           { type: "button", className: "row", onclick: () => openItem(item) },
-          rowText(item),
+          rowText(item, item.from ? `volta em ${monthName(item.from)}` : ""),
           el("strong", { textContent: formatMoney(item.amount) }),
         ),
       ),
@@ -550,7 +550,7 @@ function openExpense() {
 }
 
 function openItem(item, defaults = {}) {
-  const initial = item ?? { name: "", amount: 0, spent: 0, type: "variavel", until: "", note: "", active: true, ...defaults };
+  const initial = item ?? { name: "", amount: 0, spent: 0, type: "variavel", until: "", from: "", note: "", active: true, ...defaults };
   const fields = itemDialog.querySelector("form").elements;
   const money = ["amount", "spent"];
   const read = () => ({
@@ -559,23 +559,26 @@ function openItem(item, defaults = {}) {
     spent: parseMoney(fields.spent.value),
     type: fields.type.value,
     until: fields.type.value === "temporaria" ? fields.until.value : "",
+    from: fields.active.checked ? "" : fields.from.value,
     note: fields.note.value.trim(),
     active: fields.active.checked,
   });
   $("#spentField").hidden = isSeparating();
   $("#amountLabel").textContent = isSeparating() ? "Quanto separar" : "Planejado no mês";
-  const showUntil = () => {
+  const showMonths = () => {
     $("#untilField").hidden = fields.type.value !== "temporaria";
+    $("#fromField").hidden = fields.active.checked;
   };
 
   $("#itemTitle").textContent = item ? "Editar" : "Adicionar";
   $("#removeButton").hidden = !item;
-  for (const key of ["name", "type", "until", "note", ...money]) {
+  for (const key of ["name", "type", "until", "from", "note", ...money]) {
     fields[key].value = money.includes(key) ? formatInput(initial[key]) : initial[key];
   }
   fields.active.checked = initial.active;
-  fields.type.onchange = showUntil;
-  showUntil();
+  fields.type.onchange = showMonths;
+  fields.active.onchange = showMonths;
+  showMonths();
 
   openDialog(itemDialog, {
     onSave: () => {

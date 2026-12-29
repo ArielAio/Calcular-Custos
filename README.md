@@ -11,7 +11,7 @@ O objetivo do projeto é permitir que o usuário informe quanto recebeu e veja a
 - Registro rápido de gastos, com barra do que ainda resta em cada categoria.
 - Gráfico de pizza mostrando para onde vai o salário.
 - Contas e metas para marcar como pagas ou guardadas.
-- Virada de mês automática: zera o que foi usado e pausa o que tinha data para acabar.
+- Virada de mês automática: zera o que foi usado e pausa o que tinha data para acabar e religa o que tinha data para voltar.
 - Perfis separados, abertos por uma senha individual.
 - Sincronização automática ao abrir o app e a cada 30 segundos com ele aberto.
 - Edição sem internet, enviada quando a conexão volta.

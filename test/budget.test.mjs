@@ -71,6 +71,16 @@ test("a virada do mês zera o usado e pausa o que venceu", () => {
   assert.deepEqual(february.items.map(({ spent, active }) => [spent, active]), [[0, true], [0, false], [0, true]]);
 });
 
+test("item pausado volta sozinho no mês marcado", () => {
+  const january = normalizeBudget({ salary: 1, month: "2027-01", items: [item("a", 10, { active: false, from: "2027-02" })] });
+  assert.equal(startMonth(january, "2027-01").items[0].active, false);
+  for (const month of ["2027-02", "2027-03"]) {
+    const { active, from } = normalizeBudget(startMonth(january, month)).items[0];
+    assert.deepEqual([active, from], [true, ""]);
+  }
+  assert.equal(normalizeBudget({ items: [item("b", 10, { from: "2027-02" })] }).items[0].from, "");
+});
+
 test("merge soma gastos registrados nos dois lados", () => {
   const at = (month, spent) => normalizeBudget({ salary: 1, month, items: [item("a", 100, { spent })] });
   const spent = (...versions) => mergeBudgets(...versions).items[0].spent;
